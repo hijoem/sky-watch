@@ -17,7 +17,7 @@
   "config.soundEnabled.description": "Play a gentle chime when the umbrella nudge appears.",
 
   "command.weatherNow.title": "What's the weather?",
-  "command.weatherNow.description": "Show current conditions and a companion sky note.",
+  "command.weatherNow.description": "Show current temperature, feels-like, wind, and humidity.",
   "command.forecastToday.title": "Today's outlook",
   "command.forecastToday.description": "Summarize today's high, low, and rain chance.",
   "command.skyNote.title": "Say a sky note",
@@ -37,7 +37,7 @@
   "speech.chatter.rain": "Rain is moving in — {chance}% chance today. An umbrella might help.",
   "speech.note": "It's {label} out there, {temp}. {line}",
 
-  "bubble.current": "{line}\n\n{city}: {temp} ({label}), feels like {feels}. Wind {wind} km/h · Humidity {humidity}%.",
+  "bubble.current": "{city}: {temp} ({label}), feels {feels}. Wind {wind} km/h · Humidity {humidity}%.",
   "bubble.forecast": "Today in {city}: {label}, high {high}, low {low}. Rain chance {chance}%.",
   "bubble.umbrella": "Umbrella weather ahead: {chance}% chance of precipitation in {city} today.",
   "bubble.error": "The sky is a bit quiet right now — couldn't reach the weather service.",

@@ -11,6 +11,7 @@ import {
   buildGeocodeUrl,
   buildForecastUrl,
   parseForecast,
+  safeMessage,
   FORECAST_URL,
   GEOCODE_URL,
 } from "./index.js";
@@ -73,6 +74,27 @@ function mockWeather(h, geocode, forecast) {
   h.net.mock(FORECAST_URL, { json: forecast });
 }
 
+// Mirrors Desktop v4.1's validateSayMessage / validateStatus rules.
+function assertHostMessageSafe(text, label) {
+  assert.equal(typeof text, "string", label);
+  assert.ok(text.length >= 1 && text.length <= 140, `${label} must be 1..140 chars (got ${text.length})`);
+  assert.ok(!/[\r\n]/.test(text), `${label} must be single-line`);
+  assert.ok(!/```|<script|function\s+\w+|=>|\b(class|import|export|const|let|var)\b/.test(text), `${label} looks like code`);
+  assert.ok(!/https?:\/\/|www\.|\/[\w.-]+\/[\w./-]+|[A-Za-z]:\\/.test(text), `${label} looks path-like`);
+  assert.ok(!/(api[_-]?key|secret|token|password|passwd|BEGIN [A-Z ]+PRIVATE KEY)/i.test(text), `${label} looks secret-like`);
+}
+
+function assertAllHostMessagesSafe(h) {
+  for (const bubble of h.calls.bubbles) {
+    if (bubble.spec.text !== undefined) assertHostMessageSafe(bubble.spec.text, "bubble");
+  }
+  for (const alert of h.calls.alerts) {
+    if (alert.spec.text !== undefined) assertHostMessageSafe(alert.spec.text, "alert");
+  }
+  for (const line of h.calls.speak) assertHostMessageSafe(line, "speech");
+  for (const status of h.calls.status) assert.ok(status.text.length >= 1 && status.text.length <= 120, "status 1..120 chars");
+}
+
 // --- pure helper unit checks --------------------------------------------
 assert.equal(clampNumber("999", 15, 360, 60), 360);
 assert.equal(clampNumber("oops", 15, 360, 60), 60);
@@ -90,6 +112,9 @@ assert.ok(buildGeocodeUrl("New York").includes("name=New%20York"));
 assert.ok(buildForecastUrl(51.5, -0.1).includes("latitude=51.5"));
 assert.equal(parseForecast({}, { city: "London", fetchedAt: 1 }), null);
 assert.equal(parseForecast(SUNNY, { city: "London", fetchedAt: 1 }).precipProbability, 10);
+assertHostMessageSafe(safeMessage("Line one\n\nLine two"), "safeMessage newline");
+assertHostMessageSafe(safeMessage("x".repeat(300)), "safeMessage truncation");
+assertHostMessageSafe(safeMessage("See https://example.com/path/to/file or => const x = 1"), "safeMessage sanitize");
 
 // 1) Default settings: status updates quietly, commands render host bubbles,
 //    and automatic chatter stays off (opt-in).
@@ -116,6 +141,7 @@ assert.equal(parseForecast(SUNNY, { city: "London", fetchedAt: 1 }).precipProbab
 
   await h.clock.advance("60m");
   assert.equal(h.calls.bubbles.length, 3, "refresh should stay quiet with chatter off");
+  assertAllHostMessagesSafe(h);
   h.expectNoErrors();
   await h.stop();
 }
@@ -142,6 +168,7 @@ assert.equal(parseForecast(SUNNY, { city: "London", fetchedAt: 1 }).precipProbab
     h.calls.netCalls.filter((c) => c.url.startsWith(GEOCODE_URL)).length,
     geocodesBefore + 1,
   );
+  assertAllHostMessagesSafe(h);
   h.expectNoErrors();
   await h.stop();
 }
@@ -166,6 +193,7 @@ assert.equal(parseForecast(SUNNY, { city: "London", fetchedAt: 1 }).precipProbab
   const spokeCount = h.calls.speak.length;
   await h.clock.advance("60m");
   assert.equal(h.calls.speak.length, spokeCount, "chatter must respect the 2-hour cooldown");
+  assertAllHostMessagesSafe(h);
   h.expectNoErrors();
   await h.stop();
 }
@@ -196,6 +224,7 @@ assert.equal(parseForecast(SUNNY, { city: "London", fetchedAt: 1 }).precipProbab
 
   await h.clock.advance("2h");
   assert.equal(h.calls.alerts.length, 1, "umbrella nudge must not repeat the same day");
+  assertAllHostMessagesSafe(h);
   h.expectNoErrors();
   await h.stop();
 }
@@ -215,6 +244,7 @@ assert.equal(parseForecast(SUNNY, { city: "London", fetchedAt: 1 }).precipProbab
   await h.runCommand("weather-now");
   h.expectBubble({ textMatch: /weather service/ });
   assert.equal(h.calls.status.at(-1).text, "London, United Kingdom · 18°C · Partly cloudy", "cached status is preserved");
+  assertAllHostMessagesSafe(h);
   h.expectNoErrors();
   await h.stop();
 }
@@ -238,9 +268,36 @@ assert.equal(parseForecast(SUNNY, { city: "London", fetchedAt: 1 }).precipProbab
   assert.equal(h.calls.schedules.has("umbrella-check"), true);
   assert.ok(h.calls.status.at(-1).text.includes("Tokyo, Japan"));
   assert.equal(h.calls.schedules.size, 2);
+  assertAllHostMessagesSafe(h);
   h.expectNoErrors();
   await h.stop();
   assert.equal(h.calls.schedules.size, 0);
+}
+
+// 7) Long place names and opt-in chatter still obey v4.1 message limits.
+{
+  const longCity = "Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch";
+  const h = createTestHarness(register, {
+    permissions: PERMISSIONS,
+    config: { city: "London", refreshMinutes: 60, autoChatter: true },
+    locales: LOCALES,
+    nowMs: new Date(2026, 5, 15, 9, 0).getTime(),
+  });
+  mockWeather(h, GEOCODE_LONDON, SUNNY);
+  await h.start();
+
+  h.net.mock(GEOCODE_URL, {
+    json: { results: [{ name: longCity, country: "Wales", latitude: 53.225, longitude: -4.17 }] },
+  });
+  await h.runCommand("set-location", { city: longCity });
+  await h.runCommand("weather-now");
+  await h.runCommand("forecast-today");
+
+  h.net.mock(FORECAST_URL, { json: RAINY });
+  await h.clock.advance("60m");
+  assertAllHostMessagesSafe(h);
+  h.expectNoErrors();
+  await h.stop();
 }
 
 console.log("Sky Watch tests passed.");

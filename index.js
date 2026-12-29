@@ -11,6 +11,7 @@ export const DEFAULT_LONGITUDE = -0.1276;
 export const CHATTER_COOLDOWN_MS = 2 * 60 * 60 * 1000;
 export const GEOCODE_URL = "https://geocoding-api.open-meteo.com/v1/search";
 export const FORECAST_URL = "https://api.open-meteo.com/v1/forecast";
+export const MAX_MESSAGE_CHARS = 140;
 
 class SkyWatchError extends Error {
   constructor(key, vars) {
@@ -32,6 +33,24 @@ export function normalizeCity(value, fallback = DEFAULT_CITY) {
       ? value.replace(/[\r\n\t]+/g, " ").replace(/[^\p{L}\p{N}\s'.,-]/gu, "").replace(/\s+/g, " ").trim()
       : "";
   return (text || fallback).slice(0, 80).trim();
+}
+
+/**
+ * Desktop v4.1's validateSayMessage rejects newlines, >140 chars, code-like
+ * tokens, and path-like strings for every bubble/alert/speech. Keep all
+ * companion text within that contract.
+ */
+export function safeMessage(text) {
+  let message = String(text ?? "")
+    .replace(/https?:\/\/\S+|www\.\S+|[A-Za-z]:\\\S+|\/[\w.-]+\/[\w./-]+/g, " ")
+    .replace(/```|<script|function\s+\w+|=>|\b(class|import|export|const|let|var)\b|api[_-]?key|secret|token|password/gi, " ")
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (message.length <= MAX_MESSAGE_CHARS) return message;
+  const cut = message.slice(0, MAX_MESSAGE_CHARS - 1);
+  const boundary = cut.lastIndexOf(" ");
+  return `${(boundary > 80 ? cut.slice(0, boundary) : cut).trimEnd()}…`;
 }
 
 export function formatTemp(celsius, unit = "c") {
@@ -228,7 +247,7 @@ async function maybeChatter(ctx, cfg, previous, snapshot) {
         city: snapshot.city,
         temp: formatTemp(snapshot.temperatureC, cfg.unit),
       });
-  await ctx.pet.speak(text);
+  await ctx.pet.speak(safeMessage(text));
   await ctx.storage.set("lastChatterAt", Date.now());
 }
 
@@ -262,10 +281,10 @@ async function checkUmbrella(ctx) {
   if (snapshot.precipProbability < cfg.rainThreshold) return;
 
   await ctx.ui.alert({
-    text: ctx.t("alert.umbrella", {
+    text: safeMessage(ctx.t("alert.umbrella", {
       chance: Math.round(snapshot.precipProbability),
       city: snapshot.city,
-    }),
+    })),
     indicator: { icon: ctx.assets.icon("main") },
     tone: "warning",
     ...(cfg.soundEnabled ? { sound: "chime" } : {}),
@@ -274,13 +293,12 @@ async function checkUmbrella(ctx) {
 }
 
 async function reportError(ctx, error) {
-  const text =
-    error instanceof SkyWatchError
-      ? ctx.t(error.key, error.vars)
-      : ctx.t("error.network");
-  ctx.log.warn("Sky Watch command failed:", error instanceof Error ? error.message : String(error));
+  // Only expected weather/network errors become friendly bubbles; unexpected
+  // errors must surface to the host log instead of masquerading as outages.
+  if (!(error instanceof SkyWatchError)) throw error;
+  ctx.log.warn("Sky Watch command failed:", error.message);
   await ctx.ui.bubble({
-    text,
+    text: safeMessage(ctx.t(error.key, error.vars)),
     indicator: { icon: ctx.assets.icon("main") },
     tone: "warning",
     durationMs: 10_000,
@@ -318,15 +336,14 @@ export function register(OpenPetsPlugin) {
             const snapshot = await fetchWeather(ctx, cfg);
             const desc = describeWeather(snapshot.weatherCode);
             await ctx.ui.bubble({
-              text: ctx.t("bubble.current", {
-                line: ctx.t(`sky.${desc.key}.line`),
+              text: safeMessage(ctx.t("bubble.current", {
                 city: snapshot.city,
                 temp: formatTemp(snapshot.temperatureC, cfg.unit),
                 label: ctx.t(`sky.${desc.key}.label`),
                 feels: formatTemp(snapshot.feelsLikeC, cfg.unit),
                 wind: Math.round(snapshot.windKmh),
                 humidity: Math.round(snapshot.humidity),
-              }),
+              })),
               indicator: { icon: ctx.assets.icon("main") },
               tone: desc.tone,
               durationMs: 15_000,
@@ -349,13 +366,13 @@ export function register(OpenPetsPlugin) {
             const snapshot = await fetchWeather(ctx, cfg);
             const desc = describeWeather(snapshot.weatherCode);
             await ctx.ui.bubble({
-              text: ctx.t("bubble.forecast", {
+              text: safeMessage(ctx.t("bubble.forecast", {
                 city: snapshot.city,
                 label: ctx.t(`sky.${desc.key}.label`),
                 high: formatTemp(snapshot.highC, cfg.unit),
                 low: formatTemp(snapshot.lowC, cfg.unit),
                 chance: Math.round(snapshot.precipProbability),
-              }),
+              })),
               indicator: { icon: ctx.assets.icon("main") },
               tone: snapshot.precipProbability >= cfg.rainThreshold ? "warning" : "info",
               durationMs: 15_000,
@@ -385,11 +402,11 @@ export function register(OpenPetsPlugin) {
           }
           const desc = describeWeather(snapshot.weatherCode);
           await ctx.pet.speak(
-            ctx.t("speech.note", {
+            safeMessage(ctx.t("speech.note", {
               label: ctx.t(`sky.${desc.key}.label`),
               temp: formatTemp(snapshot.temperatureC, cfg.unit),
               line: ctx.t(`sky.${desc.key}.line`),
-            }),
+            })),
           );
         },
       );
@@ -414,7 +431,7 @@ export function register(OpenPetsPlugin) {
           const cfg = await readConfig(ctx);
           try {
             const snapshot = await fetchWeather(ctx, cfg);
-            await ctx.pet.speak(ctx.t("speech.locationSet", { city: snapshot.city }));
+            await ctx.pet.speak(safeMessage(ctx.t("speech.locationSet", { city: snapshot.city })));
           } catch (error) {
             // Roll back the override so the configured city remains in effect.
             await ctx.storage.delete("locationOverride");
