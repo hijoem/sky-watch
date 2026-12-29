@@ -108,7 +108,7 @@ assert.equal(parseForecast(SUNNY, { city: "London", fetchedAt: 1 }).precipProbab
   assert.equal(h.calls.react.length, 0, "companion-first plugin must never hijack mood");
 
   await h.runCommand("weather-now");
-  h.expectBubble({ textMatch: /18°C/, icon: { kind: "icon", name: "main" } });
+  h.expectBubble({ textMatch: /18°C/, indicator: { icon: { kind: "icon", name: "main" } } });
   await h.runCommand("forecast-today");
   h.expectBubble({ textMatch: /high 21°C, low 12°C/ });
   await h.runCommand("sky-note");

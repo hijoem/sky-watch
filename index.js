@@ -264,7 +264,7 @@ async function checkUmbrella(ctx) {
       chance: Math.round(snapshot.precipProbability),
       city: snapshot.city,
     }),
-    icon: ctx.assets.icon("main"),
+    indicator: { icon: ctx.assets.icon("main") },
     tone: "warning",
     ...(cfg.soundEnabled ? { sound: "chime" } : {}),
   });
@@ -279,7 +279,7 @@ async function reportError(ctx, error) {
   ctx.log.warn("Sky Watch command failed:", error instanceof Error ? error.message : String(error));
   await ctx.ui.bubble({
     text,
-    icon: ctx.assets.icon("main"),
+    indicator: { icon: ctx.assets.icon("main") },
     tone: "warning",
     durationMs: 10_000,
   });
@@ -325,7 +325,7 @@ export function register(OpenPetsPlugin) {
                 wind: Math.round(snapshot.windKmh),
                 humidity: Math.round(snapshot.humidity),
               }),
-              icon: ctx.assets.icon("main"),
+              indicator: { icon: ctx.assets.icon("main") },
               tone: desc.tone,
               durationMs: 15_000,
             });
@@ -354,7 +354,7 @@ export function register(OpenPetsPlugin) {
                 low: formatTemp(snapshot.lowC, cfg.unit),
                 chance: Math.round(snapshot.precipProbability),
               }),
-              icon: ctx.assets.icon("main"),
+              indicator: { icon: ctx.assets.icon("main") },
               tone: snapshot.precipProbability >= cfg.rainThreshold ? "warning" : "info",
               durationMs: 15_000,
             });
