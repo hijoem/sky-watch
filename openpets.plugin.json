@@ -4,7 +4,7 @@
   "id": "curious-panda-8623.sky-watch",
   "name": "Sky Watch",
   "description": "A weather-aware desk pet: local conditions and forecasts, companion sky notes, status badges, and opt-in umbrella nudges.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "sdkVersion": "3.0.0",
   "runtime": "javascript",
   "entry": "index.js",
