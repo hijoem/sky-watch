@@ -1,0 +1,91 @@
+{
+  "$schema": "https://openpets.dev/schemas/openpets.plugin.schema.json",
+  "manifestVersion": 3,
+  "id": "curious-panda-8623.sky-watch",
+  "name": "Sky Watch",
+  "description": "A weather-aware desk pet: local conditions and forecasts, companion sky notes, status badges, and opt-in umbrella nudges.",
+  "version": "1.0.0",
+  "sdkVersion": "3.0.0",
+  "runtime": "javascript",
+  "entry": "index.js",
+  "cardIcon": "main",
+  "assets": {
+    "icons": {
+      "main": "assets/icon.svg"
+    }
+  },
+  "permissions": [
+    "pet:speak",
+    "commands",
+    "schedule",
+    "storage",
+    "status",
+    "network",
+    "audio"
+  ],
+  "network": {
+    "hosts": [
+      "api.open-meteo.com",
+      "geocoding-api.open-meteo.com"
+    ]
+  },
+  "configSchema": {
+    "city": {
+      "type": "text",
+      "label": "$t:config.city.label",
+      "description": "$t:config.city.description",
+      "default": "London",
+      "maxLength": 80
+    },
+    "refreshMinutes": {
+      "type": "number",
+      "label": "$t:config.refreshMinutes.label",
+      "description": "$t:config.refreshMinutes.description",
+      "default": 60,
+      "min": 15,
+      "max": 360
+    },
+    "temperatureUnit": {
+      "type": "select",
+      "label": "$t:config.temperatureUnit.label",
+      "description": "$t:config.temperatureUnit.description",
+      "default": "c",
+      "options": [
+        { "value": "c", "label": "Celsius (°C)" },
+        { "value": "f", "label": "Fahrenheit (°F)" }
+      ]
+    },
+    "autoChatter": {
+      "type": "boolean",
+      "label": "$t:config.autoChatter.label",
+      "description": "$t:config.autoChatter.description",
+      "default": false
+    },
+    "umbrellaNudges": {
+      "type": "boolean",
+      "label": "$t:config.umbrellaNudges.label",
+      "description": "$t:config.umbrellaNudges.description",
+      "default": false
+    },
+    "umbrellaTime": {
+      "type": "time",
+      "label": "$t:config.umbrellaTime.label",
+      "description": "$t:config.umbrellaTime.description",
+      "default": "08:00"
+    },
+    "rainThreshold": {
+      "type": "number",
+      "label": "$t:config.rainThreshold.label",
+      "description": "$t:config.rainThreshold.description",
+      "default": 60,
+      "min": 10,
+      "max": 100
+    },
+    "soundEnabled": {
+      "type": "boolean",
+      "label": "$t:config.soundEnabled.label",
+      "description": "$t:config.soundEnabled.description",
+      "default": false
+    }
+  }
+}

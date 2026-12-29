@@ -1,0 +1,11 @@
+{
+  "name": "sky-watch",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test.js"
+  },
+  "devDependencies": {
+    "@open-pets/plugin-sdk": "^4.1.0"
+  }
+}
