@@ -123,6 +123,13 @@ export function parseForecast(payload, { city, fetchedAt }) {
   };
 }
 
+function indicatorFor(ctx, label) {
+  return {
+    icon: ctx.assets.icon("main"),
+    label: safeMessage(label),
+  };
+}
+
 async function readConfig(ctx) {
   const raw = (await ctx.config.get()) ?? {};
   const override = await ctx.storage.get("locationOverride");
@@ -283,9 +290,8 @@ async function checkUmbrella(ctx) {
   await ctx.ui.alert({
     text: safeMessage(ctx.t("alert.umbrella", {
       chance: Math.round(snapshot.precipProbability),
-      city: snapshot.city,
     })),
-    indicator: { icon: ctx.assets.icon("main") },
+    indicator: indicatorFor(ctx, snapshot.city),
     tone: "warning",
     ...(cfg.soundEnabled ? { sound: "chime" } : {}),
   });
@@ -299,7 +305,7 @@ async function reportError(ctx, error) {
   ctx.log.warn("Sky Watch command failed:", error.message);
   await ctx.ui.bubble({
     text: safeMessage(ctx.t(error.key, error.vars)),
-    indicator: { icon: ctx.assets.icon("main") },
+    indicator: indicatorFor(ctx, ctx.t("indicator.skyWatch")),
     tone: "warning",
     durationMs: 10_000,
   });
@@ -337,14 +343,13 @@ export function register(OpenPetsPlugin) {
             const desc = describeWeather(snapshot.weatherCode);
             await ctx.ui.bubble({
               text: safeMessage(ctx.t("bubble.current", {
-                city: snapshot.city,
                 temp: formatTemp(snapshot.temperatureC, cfg.unit),
                 label: ctx.t(`sky.${desc.key}.label`),
                 feels: formatTemp(snapshot.feelsLikeC, cfg.unit),
                 wind: Math.round(snapshot.windKmh),
                 humidity: Math.round(snapshot.humidity),
               })),
-              indicator: { icon: ctx.assets.icon("main") },
+              indicator: indicatorFor(ctx, snapshot.city),
               tone: desc.tone,
               durationMs: 15_000,
             });
@@ -367,13 +372,12 @@ export function register(OpenPetsPlugin) {
             const desc = describeWeather(snapshot.weatherCode);
             await ctx.ui.bubble({
               text: safeMessage(ctx.t("bubble.forecast", {
-                city: snapshot.city,
                 label: ctx.t(`sky.${desc.key}.label`),
                 high: formatTemp(snapshot.highC, cfg.unit),
                 low: formatTemp(snapshot.lowC, cfg.unit),
                 chance: Math.round(snapshot.precipProbability),
               })),
-              indicator: { icon: ctx.assets.icon("main") },
+              indicator: indicatorFor(ctx, snapshot.city),
               tone: snapshot.precipProbability >= cfg.rainThreshold ? "warning" : "info",
               durationMs: 15_000,
             });

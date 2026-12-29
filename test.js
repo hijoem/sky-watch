@@ -87,6 +87,10 @@ function assertHostMessageSafe(text, label) {
 function assertAllHostMessagesSafe(h) {
   for (const bubble of h.calls.bubbles) {
     if (bubble.spec.text !== undefined) assertHostMessageSafe(bubble.spec.text, "bubble");
+    if (bubble.spec.indicator) {
+      assert.ok(bubble.spec.indicator.label, "bubble indicator needs a header label");
+      assertHostMessageSafe(bubble.spec.indicator.label, "bubble indicator label");
+    }
   }
   for (const alert of h.calls.alerts) {
     if (alert.spec.text !== undefined) assertHostMessageSafe(alert.spec.text, "alert");
@@ -133,7 +137,10 @@ assertHostMessageSafe(safeMessage("See https://example.com/path/to/file or => co
   assert.equal(h.calls.react.length, 0, "companion-first plugin must never hijack mood");
 
   await h.runCommand("weather-now");
-  h.expectBubble({ textMatch: /18°C/, indicator: { icon: { kind: "icon", name: "main" } } });
+  h.expectBubble({
+    textMatch: /18°C/,
+    indicator: { icon: { kind: "icon", name: "main" }, label: "London, United Kingdom" },
+  });
   await h.runCommand("forecast-today");
   h.expectBubble({ textMatch: /high 21°C, low 12°C/ });
   await h.runCommand("sky-note");
@@ -219,6 +226,7 @@ assertHostMessageSafe(safeMessage("See https://example.com/path/to/file or => co
 
   assert.equal(h.calls.alerts.length, 1);
   assert.match(h.calls.alerts[0].spec.text, /85%/);
+  assert.equal(h.calls.alerts[0].spec.indicator.label, "London, United Kingdom");
   assert.ok(h.calls.sounds.some((s) => s.sound === "chime"));
   h.expectStored("lastUmbrellaDate", (v) => typeof v === "string" && v.length === 10);
 
@@ -242,7 +250,10 @@ assertHostMessageSafe(safeMessage("See https://example.com/path/to/file or => co
   h.net.mock(FORECAST_URL, { status: 503, text: "unavailable" });
 
   await h.runCommand("weather-now");
-  h.expectBubble({ textMatch: /weather service/ });
+  h.expectBubble({
+    textMatch: /weather service/,
+    indicator: { icon: { kind: "icon", name: "main" }, label: "Sky Watch" },
+  });
   assert.equal(h.calls.status.at(-1).text, "London, United Kingdom · 18°C · Partly cloudy", "cached status is preserved");
   assertAllHostMessagesSafe(h);
   h.expectNoErrors();

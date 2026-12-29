@@ -37,12 +37,14 @@
   "speech.chatter.rain": "Rain is moving in — {chance}% chance today. An umbrella might help.",
   "speech.note": "It's {label} out there, {temp}. {line}",
 
-  "bubble.current": "{city}: {temp} ({label}), feels {feels}. Wind {wind} km/h · Humidity {humidity}%.",
-  "bubble.forecast": "Today in {city}: {label}, high {high}, low {low}. Rain chance {chance}%.",
+  "indicator.skyWatch": "Sky Watch",
+
+  "bubble.current": "{temp} ({label}), feels {feels}. Wind {wind} km/h · Humidity {humidity}%.",
+  "bubble.forecast": "{label}, high {high}, low {low}. Rain chance {chance}%.",
   "bubble.umbrella": "Umbrella weather ahead: {chance}% chance of precipitation in {city} today.",
   "bubble.error": "The sky is a bit quiet right now — couldn't reach the weather service.",
 
-  "alert.umbrella": "Rain likely today ({chance}% in {city}) — an umbrella might come in handy.",
+  "alert.umbrella": "{chance}% chance of precipitation today — an umbrella might come in handy.",
 
   "error.location": "Couldn't find \"{city}\". Try a nearby city or check the spelling.",
   "error.network": "Couldn't reach the weather service.",

@@ -6,7 +6,8 @@ Built for the OpenPets Monthly Plugin Hackathon and targeting **OpenPets v4.1** 
 
 ## What it does
 
-- **Status badge** — shows city, temperature, and sky condition (e.g. `London, United Kingdom · 18°C · Partly cloudy`) with a warning tone for storms or freezing rain.
+- **Status badge** — shows city, temperature, and sky condition (e.g. `Jakarta, Indonesia · 30°C · Drizzle`) with a warning tone for storms or freezing rain.
+- **Card layout** — weather and umbrella cards show the city as the header label above the details (errors use "Sky Watch" as the header).
 - **Commands** (pet context menu → Sky Watch):
   - **What's the weather?** — current temperature, feels-like, wind, and humidity.
   - **Today's outlook** — high, low, and precipitation chance.
@@ -45,7 +46,7 @@ Permissions requested: `pet:speak`, `commands`, `schedule`, `storage`, `status`,
 This plugin is written against the companion-first API subset that works on both Desktop v4.1 and v5. A few v4.1 runtime validator rules are stricter than `https://openpets.dev/sdk/llms.txt` and are not caught by `npx @open-pets/cli plugin validate .`, so Sky Watch deliberately works around them:
 
 - **No `cardIcon` in the manifest.** Desktop v4.1's `jsV3TopLevelFields` rejects it (`$.cardIcon unknown_field: Unknown field cardIcon`). The icon is still declared in `assets.icons.main`; `cardIcon` is optional on v5 and can be re-added when you bump the manifest.
-- **Bubble/alerts use `indicator`, not body `icon`.** Desktop v4.1 throws `Plugin bubble body media cannot be combined with text or markdown. Use indicator for icon + message alerts.` when `icon` is passed alongside `text`. Both `ctx.ui.bubble` and `ctx.ui.alert` therefore pass `indicator: { icon: ctx.assets.icon("main") }` instead of a top-level `icon`.
+- **Bubble/alerts use `indicator`, not body `icon`.** Desktop v4.1 throws `Plugin bubble body media cannot be combined with text or markdown. Use indicator for icon + message alerts.` when `icon` is passed alongside `text`. Both `ctx.ui.bubble` and `ctx.ui.alert` therefore pass `indicator: { icon: ctx.assets.icon("main"), label: <city> }` instead of a top-level `icon`.
 - **Bubble, alert, and speech text is single-line and ≤140 chars.** Desktop v4.1's `validateSayMessage` applies to `ctx.ui.bubble`, `ctx.ui.alert`, and `ctx.pet.speak`, rejecting newlines, messages over 140 characters, and code/path-like strings. All companion text passes through `safeMessage()`, and `test.js` enforces the same rules on every message.
 - **Daily times are normalized to `HH:mm`.** `ctx.schedule.daily` on v4.1 requires two-digit hours (`08:00`, not `8:00`), so the `umbrellaTime` setting is normalized in code before scheduling.
 
