@@ -8,7 +8,6 @@
   "sdkVersion": "3.0.0",
   "runtime": "javascript",
   "entry": "index.js",
-  "cardIcon": "main",
   "assets": {
     "icons": {
       "main": "assets/icon.svg"
