@@ -115,10 +115,12 @@ async function readConfig(ctx) {
     unit,
     autoChatter: raw.autoChatter === true,
     umbrellaNudges: raw.umbrellaNudges === true,
-    umbrellaTime:
-      typeof raw.umbrellaTime === "string" && /^([01]?\d|2[0-3]):[0-5]\d$/.test(raw.umbrellaTime)
-        ? raw.umbrellaTime
-        : "08:00",
+    umbrellaTime: (() => {
+      const match = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(
+        typeof raw.umbrellaTime === "string" ? raw.umbrellaTime.trim() : "",
+      );
+      return match ? `${match[1].padStart(2, "0")}:${match[2]}` : "08:00";
+    })(),
     rainThreshold: clampNumber(raw.rainThreshold, 10, 100, 60),
     soundEnabled: raw.soundEnabled === true,
   };
