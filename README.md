@@ -2,7 +2,7 @@
 
 A weather-aware desk companion for [OpenPets](https://openpets.dev/). Sky Watch keeps your pet gently tuned to the sky outside: current conditions in the status bar, companion sky notes, today's outlook, and an optional morning umbrella nudge.
 
-Built for the OpenPets Monthly Plugin Hackathon and targeting **OpenPets v4.1** (`manifestVersion: 3`, `sdkVersion: "3.0.0"`) with the companion-first, v5-ready API subset. Upgrading to v5 later is a 2-line manifest bump (`"sdkVersion": "4.0.0"`, `"minOpenPetsVersion": "5.0.0"`).
+Built for the OpenPets Monthly Plugin Hackathon and targeting **OpenPets v4.1** (`manifestVersion: 3`, `sdkVersion: "3.0.0"`) with the companion-first, v5-ready API subset. Upgrading to v5 later is a 2-line manifest bump (`"sdkVersion": "4.0.0"`, `"minOpenPetsVersion": "5.0.0"`); see [OpenPets v4.1 compatibility notes](#openpets-v41-compatibility-notes) for the v4.1-specific workarounds.
 
 ## What it does
 
@@ -39,6 +39,16 @@ Permissions requested: `pet:speak`, `commands`, `schedule`, `storage`, `status`,
 1. Download or clone this repo.
 2. In OpenPets Desktop, open **Control Center → Plugins → Load a plugin folder** and select this directory.
 3. Enable **Sky Watch** and customize your city in plugin settings.
+
+## OpenPets v4.1 compatibility notes
+
+This plugin is written against the companion-first API subset that works on both Desktop v4.1 and v5. A few v4.1 runtime validator rules are stricter than `https://openpets.dev/sdk/llms.txt` and are not caught by `npx @open-pets/cli plugin validate .`, so Sky Watch deliberately works around them:
+
+- **No `cardIcon` in the manifest.** Desktop v4.1's `jsV3TopLevelFields` rejects it (`$.cardIcon unknown_field: Unknown field cardIcon`). The icon is still declared in `assets.icons.main`; `cardIcon` is optional on v5 and can be re-added when you bump the manifest.
+- **Bubble/alerts use `indicator`, not body `icon`.** Desktop v4.1 throws `Plugin bubble body media cannot be combined with text or markdown. Use indicator for icon + message alerts.` when `icon` is passed alongside `text`. Both `ctx.ui.bubble` and `ctx.ui.alert` therefore pass `indicator: { icon: ctx.assets.icon("main") }` instead of a top-level `icon`.
+- **Daily times are normalized to `HH:mm`.** `ctx.schedule.daily` on v4.1 requires two-digit hours (`08:00`, not `8:00`), so the `umbrellaTime` setting is normalized in code before scheduling.
+
+Always confirm v4.1 behavior by loading the folder in Desktop; CLI validation alone can pass a manifest that Desktop rejects.
 
 ## Development
 
