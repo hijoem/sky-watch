@@ -518,6 +518,29 @@ export function register(OpenPetsPlugin) {
 
       await ctx.commands.register(
         {
+          id: "sync-now",
+          title: "$t:command.syncNow.title",
+          description: "$t:command.syncNow.description",
+        },
+        async () => {
+          const cfg = await readConfig(ctx);
+          try {
+            const snapshot = await fetchWeather(ctx, cfg);
+            await hud?.sync(cfg, snapshot);
+            const desc = describeWeather(snapshot.weatherCode);
+            await ctx.pet.speak(safeMessage(ctx.t("speech.synced", {
+              temp: formatTemp(snapshot.temperatureC, cfg.unit),
+              label: ctx.t(`sky.${desc.key}.label`),
+              city: snapshot.city,
+            })));
+          } catch (error) {
+            await reportError(ctx, error);
+          }
+        },
+      );
+
+      await ctx.commands.register(
+        {
           id: "set-location",
           title: "$t:command.setLocation.title",
           description: "$t:command.setLocation.description",

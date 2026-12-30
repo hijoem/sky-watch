@@ -29,6 +29,8 @@
   "command.forecastToday.description": "Summarize today's high, low, and rain chance.",
   "command.skyNote.title": "Say a sky note",
   "command.skyNote.description": "Have your pet remark on the current sky.",
+  "command.syncNow.title": "Sync weather now",
+  "command.syncNow.description": "Fetch fresh weather right now and update the status and HUD.",
   "command.setLocation.title": "Set location…",
   "command.setLocation.description": "Change the city used for weather lookups.",
   "form.city.label": "City",
@@ -40,6 +42,7 @@
 
   "speech.current": "{label} in {city} — {temp}.",
   "speech.locationSet": "Now watching the sky over {city}.",
+  "speech.synced": "Sky Watch synced: {temp}, {label} in {city}.",
   "speech.chatter.change": "Heads up: {label} in {city} now, {temp}.",
   "speech.chatter.rain": "Rain is moving in — {chance}% chance today. An umbrella might help.",
   "speech.note": "It's {label} out there, {temp}. {line}",
