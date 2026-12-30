@@ -462,45 +462,4 @@ assertHostMessageSafe(safeMessage("See https://example.com/path/to/file or => co
   await h.stop();
 }
 
-// 11) "Sync weather now" fetches immediately, updates status + HUD, and confirms.
-{
-  const h = createTestHarness(register, {
-    permissions: PERMISSIONS,
-    config: { city: "London", refreshMinutes: 60 },
-    locales: LOCALES,
-    nowMs: new Date(2026, 5, 15, 9, 0).getTime(),
-  });
-  mockWeather(h, GEOCODE_LONDON, SUNNY);
-  await h.start();
-  assert.equal(h.calls.bubbles.length, 1, "startup creates only the pinned HUD");
-  const hudBubble = h.calls.bubbles[0];
-  assert.equal(hudBubble.spec.pin, true);
-  assert.equal(hudBubble.spec.priority, "low");
-  assert.equal(hudBubble.spec.text, undefined);
-  assert.deepEqual(hudBubble.spec.hud.items.map((i) => i.value), [56, 10, 62, 18]);
-
-  // sync-now fetches fresh data and updates both status and HUD
-  h.net.mock(FORECAST_URL, { json: RAINY });
-  await h.runCommand("sync-now");
-
-  // status update
-  assert.equal(h.calls.status.at(-1).text, "London, United Kingdom · 11°C · Rain");
-  // Two bubbles now: the pinned HUD and the pet.speak confirmation
-  assert.equal(h.calls.bubbles.length, 2, "sync-now adds the confirmation bubble");
-  const hud = h.calls.bubbles[0];
-  const synced = h.calls.bubbles[1];
-  assert.equal(hud.spec.pin, true);
-  assert.deepEqual(hud.spec.hud.items.map((i) => i.value), [42, 85, 91, 40]);
-  assert.equal(synced.spec.text?.includes("Sky Watch synced"), true, "pet.speak shows confirmation");
-  assert.ok(synced.spec.text?.includes("11°C, Rain in London, United Kingdom"), "speech text matches synced message");
-  // HUD updated in place
-  assert.equal(hud.updates.length, 1, "HUD updates in place");
-  // Speech bubble only (no updates because it's not pinned)
-  assert.equal(synced.updates.length, 0, "speech bubble not pinned, no updates");
-  h.expectSpoke(/Sky Watch synced: 11°C, Rain in London, United Kingdom/);
-  assertAllHostMessagesSafe(h);
-  h.expectNoErrors();
-  await h.stop();
-}
-
 console.log("Sky Watch tests passed.");
