@@ -44,11 +44,11 @@ Built for the OpenPets Monthly Plugin Hackathon and targeting **OpenPets v4.1** 
 
 Sky Watch uses [Open-Meteo](https://open-meteo.com/) (`geocoding-api.open-meteo.com` and `api.open-meteo.com`) over GET requests only — no API key, no account, no telemetry. Your city name is sent only to resolve coordinates; coordinates are sent to fetch the forecast. The current snapshot, resolved coordinates, and nudge timestamps are stored locally through `ctx.storage`.
 
+Permissions requested: `pet:speak`, `pet:pin`, `commands`, `schedule`, `storage`, `status`, `network`, `audio`. No `pet:reaction` or mood hijacking.
+
 ## Language support
 
-Sky Watch supports the standard OpenPets locales: `en`, `es-419`, `fr`, `ja`, `ko`, `pt-BR`, `zh-Hans`, `zh-Hant`. To add translations, copy `locales/en.json` to a new file (e.g., `locales/fr.json`) and replace the English strings with your translations. The host automatically falls back to English if a locale file is missing or missing a key.
-
-Permissions requested: `pet:speak`, `pet:pin`, `commands`, `schedule`, `storage`, `status`, `network`, `audio`. No `pet:reaction` or mood hijacking.
+Sky Watch ships translations for all standard OpenPets locales: `en`, `es-419`, `fr`, `ja`, `ko`, `pt-BR`, `zh-Hans`, `zh-Hant`. Every locale file defines the same keys and `{placeholders}` as `locales/en.json` (enforced by `test.js`). The host falls back to English if a locale file is missing or missing a key.
 
 ## Install from folder (OpenPets Desktop v4.1)
 
