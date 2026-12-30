@@ -32,6 +32,14 @@ Built for the OpenPets Monthly Plugin Hackathon and targeting **OpenPets v4.1** 
 | Rain alert threshold (%) | `60` | Precipitation chance needed for alerts |
 | Soft chime with umbrella nudge | Off | Play a gentle chime with the alert |
 
+## Screenshots
+
+![Sky Watch HUD screenshot](assets/1-whats-the-weather.png)
+
+![Sky Watch note screenshot](assets/2-say-a-sky-note.png)
+
+![Sky Watch pinned HUD screenshot](assets/3-pinned-hud.png)
+
 ## Privacy & data
 
 Sky Watch uses [Open-Meteo](https://open-meteo.com/) (`geocoding-api.open-meteo.com` and `api.open-meteo.com`) over GET requests only — no API key, no account, no telemetry. Your city name is sent only to resolve coordinates; coordinates are sent to fetch the forecast. The current snapshot, resolved coordinates, and nudge timestamps are stored locally through `ctx.storage`.
