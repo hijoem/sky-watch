@@ -20,7 +20,7 @@ Built for the OpenPets Monthly Plugin Hackathon and targeting **OpenPets v4.1** 
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
-| Location (city) | `London` | City used for geocoding and forecast lookups |
+| Location (city) | `Jakarta` | City used for geocoding and forecast lookups |
 | Refresh interval (minutes) | `60` | Background status refresh (15–360 min) |
 | Temperature unit | Celsius | Celsius or Fahrenheit |
 | Weather chatter (opt-in) | Off | Speak on notable weather changes |

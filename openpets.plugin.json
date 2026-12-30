@@ -33,7 +33,7 @@
       "type": "text",
       "label": "$t:config.city.label",
       "description": "$t:config.city.description",
-      "default": "London",
+      "default": "Jakarta",
       "maxLength": 80
     },
     "refreshMinutes": {

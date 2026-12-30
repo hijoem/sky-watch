@@ -5,7 +5,7 @@
 // ctx.pet.speak, ctx.commands, ctx.schedule, ctx.storage, ctx.status, ctx.net,
 // and ctx.audio (via alert sound). No mood/reaction hijacking.
 
-export const DEFAULT_CITY = "London";
+export const DEFAULT_CITY = "Jakarta";
 export const DEFAULT_LATITUDE = 51.5072;
 export const DEFAULT_LONGITUDE = -0.1276;
 export const CHATTER_COOLDOWN_MS = 2 * 60 * 60 * 1000;
