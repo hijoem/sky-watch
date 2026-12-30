@@ -1,4 +1,4 @@
-# Sky Watch ![Sky Watch icon](assets/icon.svg)
+# Sky Watch <img src="assets/icon.svg" width="36" height="36" alt="Sky Watch icon">
 
 [![OpenPets Marketplace](https://img.shields.io/badge/OpenPets-Marketplace-6d28d9)](https://openpets.dev/studio/plugins/curious-panda-8623.sky-watch) [![GitHub](https://img.shields.io/badge/GitHub-hijoem%2Fsky--watch-181717?logo=github&logoColor=white)](https://github.com/hijoem/sky-watch) [![License: MIT](https://img.shields.io/badge/License-MIT-22c55e)](LICENSE)
 
@@ -20,6 +20,17 @@ Built for the OpenPets Monthly Plugin Hackathon and targeting **OpenPets v4.1** 
 - **Quiet by default** — weather refreshes in the background every 60 minutes by default (configurable 15–360 min), on startup, on settings changes, and whenever you run a weather command. Background refreshes update the status and HUD only. Automatic weather chatter and umbrella nudges are strictly opt-in in settings.
 - **Respects your attention** — chatter has a 2-hour cooldown and only fires on a notable change (sky type, ≥5°C shift, or crossing the rain threshold). The umbrella nudge fires at most once per local day.
 
+## Pinned sky HUD
+
+The pinned sky HUD is a compact host-rendered HUD under your pet with four items, each showing a real value (0–100), a short label, an icon, and a tone:
+
+- **Temperature** (`Temp 18°C`) — blue when ≤5 °C, amber otherwise, red at ≥32 °C.
+- **Rain chance** (`Rain 10%`) — blue below the alert threshold, red at/above it.
+- **Humidity** (`Humidity 62%`) — green.
+- **Wind** (`Wind 12 km/h`) — slate, amber at ≥25 km/h, red at ≥40 km/h.
+
+The HUD updates in place on every refresh, uses `priority: "low"`, and yields the single pinned slot to higher-priority pinned HUDs (such as System Resources). Hide it with the **Hide Sky Watch HUD** command (or the **Pinned sky HUD** setting); refreshes never re-pin it while hidden.
+
 ## Settings
 
 | Setting | Default | Purpose |
@@ -36,7 +47,11 @@ Built for the OpenPets Monthly Plugin Hackathon and targeting **OpenPets v4.1** 
 
 ## Screenshots
 
-![Sky Watch HUD screenshot](assets/1-whats-the-weather.png) ![Sky Watch note screenshot](assets/2-say-a-sky-note.png) ![Sky Watch pinned HUD screenshot](assets/3-pinned-hud.png)
+<p align="center">
+  <img src="assets/1-whats-the-weather.png" alt="Sky Watch HUD screenshot" height="240">
+  <img src="assets/2-say-a-sky-note.png" alt="Sky Watch note screenshot" height="240">
+  <img src="assets/3-pinned-hud.png" alt="Sky Watch pinned HUD screenshot" height="240">
+</p>
 
 ## Privacy & data
 
