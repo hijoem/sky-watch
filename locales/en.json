@@ -31,6 +31,10 @@
   "command.skyNote.description": "Have your pet remark on the current sky.",
   "command.setLocation.title": "Set location…",
   "command.setLocation.description": "Change the city used for weather lookups.",
+  "command.show.title": "Show Sky Watch HUD",
+  "command.show.description": "Show the sky weather HUD under your pet.",
+  "command.hide.title": "Hide Sky Watch HUD",
+  "command.hide.description": "Hide the sky weather HUD under your pet.",
   "form.city.label": "City",
   "form.city.submit": "Update Location",
 

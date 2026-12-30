@@ -13,6 +13,7 @@ Built for the OpenPets Monthly Plugin Hackathon and targeting **OpenPets v4.1** 
   - **What's the weather?** — current temperature, feels-like, wind, and humidity.
   - **Today's outlook** — high, low, and precipitation chance.
   - **Say a sky note** — your pet remarks on the current sky in its own voice.
+  - **Show / Hide Sky Watch HUD** — pin or unpin the mini-HUD under your pet; the menu label flips between Show and Hide depending on current visibility.
   - **Set location…** — look up any city without editing settings.
 - **Quiet by default** — weather refreshes in the background every 60 minutes by default (configurable 15–360 min), on startup, on settings changes, and whenever you run a weather command. Background refreshes update the status and HUD only. Automatic weather chatter and umbrella nudges are strictly opt-in in settings.
 - **Respects your attention** — chatter has a 2-hour cooldown and only fires on a notable change (sky type, ≥5°C shift, or crossing the rain threshold). The umbrella nudge fires at most once per local day.

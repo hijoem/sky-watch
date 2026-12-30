@@ -462,4 +462,59 @@ assertHostMessageSafe(safeMessage("See https://example.com/path/to/file or => co
   await h.stop();
 }
 
+// 13) Pet menu HUD toggle: Hide while visible, Show while hidden; Settings changes still win.
+{
+  const h = createTestHarness(register, {
+    permissions: PERMISSIONS,
+    config: { city: "London", refreshMinutes: 60 },
+    locales: LOCALES,
+    nowMs: new Date(2026, 5, 15, 9, 0).getTime(),
+  });
+  mockWeather(h, GEOCODE_LONDON, SUNNY);
+  await h.start();
+
+  const toggles = () => ["show", "hide"].filter((id) => h.calls.commands.has(id));
+  assert.deepEqual(toggles(), ["hide"], "visible HUD offers only Hide in the command menu");
+  assert.equal(h.calls.commands.get("hide").meta.title, "$t:command.hide.title");
+  assert.equal(h.calls.commands.get("hide").meta.description, "$t:command.hide.description");
+  assert.deepEqual(h.calls.commands.get("hide").meta.icon, { kind: "icon", name: "main" });
+  assert.equal(LOCALES.en["command.hide.title"], "Hide Sky Watch HUD");
+  assert.equal(LOCALES.en["command.show.title"], "Show Sky Watch HUD");
+  assert.equal(LOCALES.en["command.hide.description"], "Hide the sky weather HUD under your pet.");
+  assert.equal(LOCALES.en["command.show.description"], "Show the sky weather HUD under your pet.");
+
+  const hudBubble = h.calls.bubbles[0];
+  await h.runCommand("hide");
+  assert.deepEqual(toggles(), ["show"], "hidden HUD offers only Show in the command menu");
+  assert.equal(h.calls.commands.get("show").meta.title, "$t:command.show.title");
+  assert.equal(hudBubble.dismissed, true, "Hide dismisses the pinned HUD");
+  assert.equal(h.calls.storage.get("hudVisible"), false, "Hide is persisted for the next start");
+  assert.equal(h.calls.status.at(-1).text, "London, United Kingdom · 18°C · Partly cloudy", "Hide keeps the status badge");
+
+  // A background refresh while hidden does not re-pin the HUD.
+  await h.clock.advance("60m");
+  assert.equal(h.calls.bubbles.length, 1, "hidden HUD stays hidden across refreshes");
+
+  await h.runCommand("show");
+  assert.deepEqual(toggles(), ["hide"], "visible HUD offers Hide again");
+  assert.equal(h.calls.storage.get("hudVisible"), true, "Show is persisted for the next start");
+  assert.equal(h.calls.bubbles.length, 2, "Show re-pins the HUD");
+  const hud2 = h.calls.bubbles[1];
+  assert.equal(hud2.spec.pin, true);
+  assert.equal(hud2.spec.priority, "low");
+  assert.deepEqual(hud2.spec.hud.items.map((i) => i.value), [56, 10, 62, 18]);
+
+  // A Settings change toggles visibility and swaps the command back.
+  await h.setConfig({ city: "London", refreshMinutes: 60, skyHud: false });
+  assert.deepEqual(toggles(), ["show"], "Settings off swaps the command to Show");
+  assert.equal(hud2.dismissed, true, "Settings off dismisses the HUD");
+  await h.setConfig({ city: "London", refreshMinutes: 60, skyHud: true });
+  assert.deepEqual(toggles(), ["hide"], "Settings on swaps the command to Hide");
+  assert.equal(h.calls.bubbles.length, 3, "Settings on re-pins the HUD");
+
+  assertAllHostMessagesSafe(h);
+  h.expectNoErrors();
+  await h.stop();
+}
+
 console.log("Sky Watch tests passed.");

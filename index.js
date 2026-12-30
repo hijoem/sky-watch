@@ -171,8 +171,11 @@ export function buildHudItems(ctx, snapshot, cfg) {
   ];
 }
 
-function createHudController(ctx) {
+function createHudController(ctx, initialVisible = true) {
   let handle = null;
+  // Visibility is driven by the Show/Hide command and the `skyHud` setting;
+  // commands persist the value so it survives restarts.
+  let visible = initialVisible !== false;
 
   const dismiss = async () => {
     const current = handle;
@@ -185,8 +188,14 @@ function createHudController(ctx) {
     }
   };
 
+  const isVisible = () => visible;
+
+  const setVisible = (value) => {
+    visible = value !== false;
+  };
+
   const sync = async (cfg, snapshot) => {
-    if (!cfg.skyHud) {
+    if (!visible) {
       await dismiss();
       return;
     }
@@ -210,7 +219,21 @@ function createHudController(ctx) {
     }
   };
 
-  return { sync, dismiss };
+  return { sync, dismiss, setVisible, isVisible };
+}
+
+/**
+ * Persist the HUD's runtime visibility (`hudVisible`) and the `skyHud`
+ * setting value last seen (`hudConfigValue`), so the Show/Hide command
+ * survives restarts and a later Settings change takes precedence again.
+ */
+async function persistHudVisibility(ctx, visible, configValue) {
+  try {
+    await ctx.storage.set("hudVisible", visible);
+    await ctx.storage.set("hudConfigValue", configValue);
+  } catch (error) {
+    ctx.log.warn("Sky Watch HUD visibility persist failed:", error instanceof Error ? error.message : String(error));
+  }
 }
 
 function indicatorFor(ctx, label) {
@@ -419,14 +442,89 @@ export function register(OpenPetsPlugin) {
   let activeCtx = null;
   let unsubscribeConfig = null;
   let lastConfiguredCity = null;
+  let lastSkyHud = true;
   let hud = null;
+  let active = false;
+  let hudCommandId = null;
+  let hudCommandSync = Promise.resolve();
+
+  // Offer only the HUD toggle that applies: "Hide" while the HUD is visible,
+  // "Show" while it is hidden. Chained so concurrent changes cannot leave both
+  // commands registered.
+  const syncHudCommand = () => {
+    const step = hudCommandSync.then(async () => {
+      const ctx = activeCtx;
+      if (!active || !ctx || !hud) return;
+      const shown = hud.isVisible();
+      const id = shown ? "hide" : "show";
+      if (hudCommandId === id) return;
+      try {
+        await ctx.commands.unregister(shown ? "show" : "hide");
+        await ctx.commands.register(
+          {
+            id,
+            title: `$t:command.${id}.title`,
+            description: `$t:command.${id}.description`,
+            icon: ctx.assets.icon("main"),
+          },
+          () => setHudVisible(!hud.isVisible()),
+        );
+        hudCommandId = id;
+      } catch (error) {
+        ctx.log.warn(`Sky Watch HUD command sync failed (${id}):`, error instanceof Error ? error.message : String(error));
+      }
+    });
+    hudCommandSync = step.catch(() => undefined);
+    return step;
+  };
+
+  const setHudVisible = async (visible) => {
+    const ctx = activeCtx;
+    if (!active || !ctx || !hud) return;
+    hud.setVisible(visible);
+    await syncHudCommand();
+    if (!visible) {
+      await hud.dismiss();
+      await persistHudVisibility(ctx, false, lastSkyHud);
+      return;
+    }
+    await persistHudVisibility(ctx, true, lastSkyHud);
+    await refreshQuiet(ctx, hud);
+  };
 
   OpenPetsPlugin.register({
     async start(ctx) {
       activeCtx = ctx;
-      hud = createHudController(ctx);
+      active = true;
+      hudCommandId = null;
+      hudCommandSync = Promise.resolve();
       const initial = await readConfig(ctx);
       lastConfiguredCity = initial.configuredCity;
+      lastSkyHud = initial.skyHud;
+
+      // Restore the HUD's Show/Hide state unless the `skyHud` setting changed
+      // since it was last stored (a Settings change wins over the command).
+      const [storedVisible, storedConfig] = await Promise.all([
+        ctx.storage.get("hudVisible"),
+        ctx.storage.get("hudConfigValue"),
+      ]);
+      let hudVisible;
+      if (typeof storedVisible !== "boolean") {
+        hudVisible = initial.skyHud;
+      } else if (typeof storedConfig === "boolean" && storedConfig !== initial.skyHud) {
+        hudVisible = initial.skyHud;
+      } else {
+        hudVisible = storedVisible;
+      }
+      hud = createHudController(ctx, hudVisible);
+      if (
+        typeof storedVisible !== "boolean" ||
+        typeof storedConfig !== "boolean" ||
+        storedConfig !== initial.skyHud
+      ) {
+        await persistHudVisibility(ctx, hudVisible, initial.skyHud);
+      }
+      await syncHudCommand();
 
       await ctx.commands.register(
         {
@@ -556,6 +654,13 @@ export function register(OpenPetsPlugin) {
           await ctx.storage.delete("locationOverride");
           await ctx.storage.delete("location");
         }
+        if (next.skyHud !== lastSkyHud) {
+          lastSkyHud = next.skyHud;
+          if (hud) hud.setVisible(next.skyHud);
+          await syncHudCommand();
+          if (!next.skyHud && hud) await hud.dismiss();
+          await persistHudVisibility(ctx, next.skyHud, next.skyHud);
+        }
         await applySchedules(ctx, next, hud);
         await refreshQuiet(ctx, hud);
       });
@@ -563,6 +668,7 @@ export function register(OpenPetsPlugin) {
       await refreshQuiet(ctx, hud);
     },
     async stop() {
+      active = false;
       unsubscribeConfig?.();
       unsubscribeConfig = null;
       if (hud) {
@@ -574,6 +680,7 @@ export function register(OpenPetsPlugin) {
         await activeCtx.status.clear();
       }
       activeCtx = null;
+      hudCommandId = null;
     },
   });
 }
