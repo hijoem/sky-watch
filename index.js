@@ -466,6 +466,10 @@ export function register(OpenPetsPlugin) {
             title: `$t:command.${id}.title`,
             description: `$t:command.${id}.description`,
             icon: ctx.assets.icon("main"),
+            // Re-registering after a toggle moves the command to the end of
+            // the host's insertion order; a higher priority keeps it pinned
+            // at the top of the Sky Watch menu as Hide or Show.
+            priority: 10,
           },
           () => setHudVisible(!hud.isVisible()),
         );

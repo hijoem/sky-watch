@@ -478,6 +478,7 @@ assertHostMessageSafe(safeMessage("See https://example.com/path/to/file or => co
   assert.equal(h.calls.commands.get("hide").meta.title, "$t:command.hide.title");
   assert.equal(h.calls.commands.get("hide").meta.description, "$t:command.hide.description");
   assert.deepEqual(h.calls.commands.get("hide").meta.icon, { kind: "icon", name: "main" });
+  assert.equal(h.calls.commands.get("hide").meta.priority, 10, "HUD toggle stays at the top of the menu");
   assert.equal(LOCALES.en["command.hide.title"], "Hide Sky Watch HUD");
   assert.equal(LOCALES.en["command.show.title"], "Show Sky Watch HUD");
   assert.equal(LOCALES.en["command.hide.description"], "Hide the sky weather HUD under your pet.");
@@ -487,6 +488,7 @@ assertHostMessageSafe(safeMessage("See https://example.com/path/to/file or => co
   await h.runCommand("hide");
   assert.deepEqual(toggles(), ["show"], "hidden HUD offers only Show in the command menu");
   assert.equal(h.calls.commands.get("show").meta.title, "$t:command.show.title");
+  assert.equal(h.calls.commands.get("show").meta.priority, 10, "Show keeps the same top priority after toggling");
   assert.equal(hudBubble.dismissed, true, "Hide dismisses the pinned HUD");
   assert.equal(h.calls.storage.get("hudVisible"), false, "Hide is persisted for the next start");
   assert.equal(h.calls.status.at(-1).text, "London, United Kingdom · 18°C · Partly cloudy", "Hide keeps the status badge");
