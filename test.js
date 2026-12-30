@@ -30,6 +30,13 @@ const PERMISSIONS = [
 
 const LOCALES = {
   en: JSON.parse(await readFile(new URL("./locales/en.json", import.meta.url), "utf8")),
+  "es-419": JSON.parse(await readFile(new URL("./locales/es-419.json", import.meta.url), "utf8")),
+  fr: JSON.parse(await readFile(new URL("./locales/fr.json", import.meta.url), "utf8")),
+  ja: JSON.parse(await readFile(new URL("./locales/ja.json", import.meta.url), "utf8")),
+  ko: JSON.parse(await readFile(new URL("./locales/ko.json", import.meta.url), "utf8")),
+  "pt-BR": JSON.parse(await readFile(new URL("./locales/pt-BR.json", import.meta.url), "utf8")),
+  "zh-Hans": JSON.parse(await readFile(new URL("./locales/zh-Hans.json", import.meta.url), "utf8")),
+  "zh-Hant": JSON.parse(await readFile(new URL("./locales/zh-Hant.json", import.meta.url), "utf8")),
 };
 
 const GEOCODE_LONDON = {
@@ -517,6 +524,34 @@ assertHostMessageSafe(safeMessage("See https://example.com/path/to/file or => co
   assertAllHostMessagesSafe(h);
   h.expectNoErrors();
   await h.stop();
+}
+
+// Translation parity: every locale file must define every key English defines
+// with the same {placeholders}.
+{
+  const enKeys = Object.keys(LOCALES.en).sort();
+  const placeholders = (text) => [...String(text).matchAll(/\{[a-zA-Z]+\}/g)].map((m) => m[0]).sort();
+  for (const [locale, catalog] of Object.entries(LOCALES)) {
+    const keys = Object.keys(catalog).sort();
+    assert.deepEqual(keys, enKeys, `${locale} locale keys match en`);
+    for (const key of enKeys) {
+      assert.deepEqual(
+        placeholders(catalog[key]),
+        placeholders(LOCALES.en[key]),
+        `${locale} ${key} keeps the same placeholders as en`,
+      );
+    }
+  }
+  assert.equal(
+    LOCALES.fr["command.show.title"],
+    "Afficher le HUD Sky Watch",
+    "fr translation present"
+  );
+  assert.equal(
+    LOCALES.ja["command.hide.title"],
+    "Sky Watch HUD を隠す",
+    "ja translation present"
+  );
 }
 
 console.log("Sky Watch tests passed.");
