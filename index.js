@@ -123,6 +123,96 @@ export function parseForecast(payload, { city, fetchedAt }) {
   };
 }
 
+/** Mini-HUD bars are 0–100 only; map real measurements onto honest ranges. */
+export function hudMetrics(snapshot) {
+  const clamp = (value) => Math.max(0, Math.min(100, Math.round(value)));
+  const tempC = numeric(snapshot?.temperatureC, 0);
+  return {
+    // -10°C..40°C spans the bar; the label always shows the real temperature.
+    temp: clamp(((tempC + 10) / 50) * 100),
+    rain: clamp(numeric(snapshot?.precipProbability, 0)),
+    humidity: clamp(numeric(snapshot?.humidity, 0)),
+    // 0..60 km/h spans the wind bar; the label always shows the real speed.
+    wind: clamp((numeric(snapshot?.windKmh, 0) / 60) * 100),
+  };
+}
+
+export function buildHudItems(ctx, snapshot, cfg) {
+  const metrics = hudMetrics(snapshot);
+  const tempC = numeric(snapshot.temperatureC, 0);
+  const rain = Math.round(numeric(snapshot.precipProbability, 0));
+  const humidity = Math.round(numeric(snapshot.humidity, 0));
+  const wind = Math.round(numeric(snapshot.windKmh, 0));
+  return [
+    {
+      icon: ctx.assets.icon("temp"),
+      value: metrics.temp,
+      label: safeMessage(ctx.t("hud.temp", { temp: formatTemp(tempC, cfg.unit) })),
+      tone: tempC <= 5 ? "blue" : tempC >= 32 ? "red" : "amber",
+    },
+    {
+      icon: ctx.assets.icon("rain"),
+      value: metrics.rain,
+      label: safeMessage(ctx.t("hud.rain", { chance: rain })),
+      tone: rain >= cfg.rainThreshold ? "red" : "blue",
+    },
+    {
+      icon: ctx.assets.icon("humidity"),
+      value: metrics.humidity,
+      label: safeMessage(ctx.t("hud.humidity", { humidity })),
+      tone: "green",
+    },
+    {
+      icon: ctx.assets.icon("wind"),
+      value: metrics.wind,
+      label: safeMessage(ctx.t("hud.wind", { wind })),
+      tone: wind >= 40 ? "red" : wind >= 25 ? "amber" : "slate",
+    },
+  ];
+}
+
+function createHudController(ctx) {
+  let handle = null;
+
+  const dismiss = async () => {
+    const current = handle;
+    handle = null;
+    if (!current) return;
+    try {
+      await current.dismiss();
+    } catch (error) {
+      ctx.log.warn("Sky Watch HUD dismiss failed:", error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  const sync = async (cfg, snapshot) => {
+    if (!cfg.skyHud) {
+      await dismiss();
+      return;
+    }
+    if (!snapshot) return;
+    const items = buildHudItems(ctx, snapshot, cfg);
+    if (items.length === 0) return;
+    try {
+      if (handle) {
+        await handle.update({ hud: { items } });
+        return;
+      }
+      // Low priority: yields the single pinned slot to higher-priority HUDs.
+      const next = await ctx.ui.bubble({ pin: true, priority: "low", hud: { items } });
+      handle = next;
+      next.onDismiss?.(() => {
+        if (handle === next) handle = null;
+      });
+    } catch (error) {
+      ctx.log.warn("Sky Watch HUD update failed:", error instanceof Error ? error.message : String(error));
+      handle = null;
+    }
+  };
+
+  return { sync, dismiss };
+}
+
 function indicatorFor(ctx, label) {
   return {
     icon: ctx.assets.icon("main"),
@@ -151,6 +241,7 @@ async function readConfig(ctx) {
     })(),
     rainThreshold: clampNumber(raw.rainThreshold, 10, 100, 60),
     soundEnabled: raw.soundEnabled === true,
+    skyHud: raw.skyHud !== false,
   };
 }
 
@@ -260,21 +351,23 @@ async function maybeChatter(ctx, cfg, previous, snapshot) {
   await ctx.storage.set("lastChatterAt", Date.now());
 }
 
-async function refreshQuiet(ctx) {
+async function refreshQuiet(ctx, hud) {
   const cfg = await readConfig(ctx);
   const previous = await getCachedSnapshot(ctx);
   try {
     const snapshot = await fetchWeather(ctx, cfg);
+    await hud?.sync(cfg, snapshot);
     if (cfg.autoChatter) await maybeChatter(ctx, cfg, previous, snapshot);
   } catch (error) {
     ctx.log.warn("Sky Watch refresh failed:", error instanceof Error ? error.message : String(error));
     const cached = await getCachedSnapshot(ctx);
     if (cached) await applyStatus(ctx, cached, cfg);
     else await ctx.status.set({ text: ctx.t("status.unavailable"), tone: "warning" });
+    await hud?.sync(cfg, cached);
   }
 }
 
-async function checkUmbrella(ctx) {
+async function checkUmbrella(ctx, hud) {
   const cfg = await readConfig(ctx);
   if (!cfg.umbrellaNudges) return;
   const day = localDayKey(Date.now());
@@ -287,6 +380,7 @@ async function checkUmbrella(ctx) {
     ctx.log.warn("Sky Watch umbrella check failed:", error instanceof Error ? error.message : String(error));
     return;
   }
+  await hud?.sync(cfg, snapshot);
   if (snapshot.precipProbability < cfg.rainThreshold) return;
 
   await ctx.ui.alert({
@@ -313,11 +407,11 @@ async function reportError(ctx, error) {
   });
 }
 
-async function applySchedules(ctx, cfg) {
+async function applySchedules(ctx, cfg, hud) {
   await ctx.schedule.cancelAll();
-  await ctx.schedule.every("sky-refresh", cfg.refreshMinutes * 60_000, () => refreshQuiet(ctx));
+  await ctx.schedule.every("sky-refresh", cfg.refreshMinutes * 60_000, () => refreshQuiet(ctx, hud));
   if (cfg.umbrellaNudges) {
-    await ctx.schedule.daily("umbrella-check", cfg.umbrellaTime, () => checkUmbrella(ctx));
+    await ctx.schedule.daily("umbrella-check", cfg.umbrellaTime, () => checkUmbrella(ctx, hud));
   }
 }
 
@@ -325,10 +419,12 @@ export function register(OpenPetsPlugin) {
   let activeCtx = null;
   let unsubscribeConfig = null;
   let lastConfiguredCity = null;
+  let hud = null;
 
   OpenPetsPlugin.register({
     async start(ctx) {
       activeCtx = ctx;
+      hud = createHudController(ctx);
       const initial = await readConfig(ctx);
       lastConfiguredCity = initial.configuredCity;
 
@@ -342,6 +438,7 @@ export function register(OpenPetsPlugin) {
           const cfg = await readConfig(ctx);
           try {
             const snapshot = await fetchWeather(ctx, cfg);
+            await hud?.sync(cfg, snapshot);
             const desc = describeWeather(snapshot.weatherCode);
             await ctx.ui.bubble({
               text: safeMessage(ctx.t("bubble.current", {
@@ -371,6 +468,7 @@ export function register(OpenPetsPlugin) {
           const cfg = await readConfig(ctx);
           try {
             const snapshot = await fetchWeather(ctx, cfg);
+            await hud?.sync(cfg, snapshot);
             const desc = describeWeather(snapshot.weatherCode);
             await ctx.ui.bubble({
               text: safeMessage(ctx.t("bubble.forecast", {
@@ -401,6 +499,7 @@ export function register(OpenPetsPlugin) {
           if (!snapshot) {
             try {
               snapshot = await fetchWeather(ctx, cfg);
+              await hud?.sync(cfg, snapshot);
             } catch (error) {
               await reportError(ctx, error);
               return;
@@ -437,6 +536,7 @@ export function register(OpenPetsPlugin) {
           const cfg = await readConfig(ctx);
           try {
             const snapshot = await fetchWeather(ctx, cfg);
+            await hud?.sync(cfg, snapshot);
             await ctx.pet.speak(safeMessage(ctx.t("speech.locationSet", { city: snapshot.city })));
           } catch (error) {
             // Roll back the override so the configured city remains in effect.
@@ -447,7 +547,7 @@ export function register(OpenPetsPlugin) {
         },
       );
 
-      await applySchedules(ctx, initial);
+      await applySchedules(ctx, initial, hud);
 
       unsubscribeConfig = ctx.config.onChange(async () => {
         const next = await readConfig(ctx);
@@ -456,15 +556,19 @@ export function register(OpenPetsPlugin) {
           await ctx.storage.delete("locationOverride");
           await ctx.storage.delete("location");
         }
-        await applySchedules(ctx, next);
-        await refreshQuiet(ctx);
+        await applySchedules(ctx, next, hud);
+        await refreshQuiet(ctx, hud);
       });
 
-      await refreshQuiet(ctx);
+      await refreshQuiet(ctx, hud);
     },
     async stop() {
       unsubscribeConfig?.();
       unsubscribeConfig = null;
+      if (hud) {
+        await hud.dismiss();
+        hud = null;
+      }
       if (activeCtx) {
         await activeCtx.schedule.cancelAll();
         await activeCtx.status.clear();

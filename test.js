@@ -12,12 +12,14 @@ import {
   buildForecastUrl,
   parseForecast,
   safeMessage,
+  hudMetrics,
   FORECAST_URL,
   GEOCODE_URL,
 } from "./index.js";
 
 const PERMISSIONS = [
   "pet:speak",
+  "pet:pin",
   "commands",
   "schedule",
   "storage",
@@ -94,6 +96,20 @@ function assertAllHostMessagesSafe(h) {
       assert.ok(bubble.spec.indicator.label, "bubble indicator needs a header label");
       assertHostMessageSafe(bubble.spec.indicator.label, "bubble indicator label");
     }
+    if (bubble.spec.hud !== undefined) {
+      assert.equal(bubble.spec.pin, true, "HUD bubble must be pinned");
+      assert.equal(bubble.spec.text, undefined, "HUD bubble cannot combine with text");
+      assert.equal(bubble.spec.indicator, undefined, "HUD bubble cannot combine with an indicator");
+      const items = bubble.spec.hud.items;
+      assert.ok(Array.isArray(items) && items.length >= 1 && items.length <= 4, "HUD needs 1..4 items");
+      for (const item of items) {
+        assert.ok(Number.isFinite(item.value) && item.value >= 0 && item.value <= 100, "HUD value must be 0..100");
+        assert.equal(Number.isInteger(item.value), true, "HUD value must be rounded");
+        assert.ok(item.icon, "HUD item needs an icon");
+        assertHostMessageSafe(item.label, "HUD item label");
+        assert.ok(["amber", "blue", "green", "pink", "slate", "red"].includes(item.tone), "HUD tone must be a host token");
+      }
+    }
   }
   for (const alert of h.calls.alerts) {
     if (alert.spec.text !== undefined) assertHostMessageSafe(alert.spec.text, "alert");
@@ -119,6 +135,24 @@ assert.ok(buildGeocodeUrl("New York").includes("name=New%20York"));
 assert.ok(buildForecastUrl(51.5, -0.1).includes("latitude=51.5"));
 assert.equal(parseForecast({}, { city: "London", fetchedAt: 1 }), null);
 assert.equal(parseForecast(SUNNY, { city: "London", fetchedAt: 1 }).precipProbability, 10);
+assert.deepEqual(hudMetrics(parseForecast(SUNNY, { city: "London", fetchedAt: 1 })), {
+  temp: 56,
+  rain: 10,
+  humidity: 62,
+  wind: 18,
+});
+assert.deepEqual(hudMetrics(parseForecast(RAINY, { city: "London", fetchedAt: 1 })), {
+  temp: 42,
+  rain: 85,
+  humidity: 91,
+  wind: 40,
+});
+assert.deepEqual(hudMetrics({ temperatureC: -50, precipProbability: 250, humidity: -5, windKmh: 120 }), {
+  temp: 0,
+  rain: 100,
+  humidity: 0,
+  wind: 100,
+});
 assertHostMessageSafe(safeMessage("Line one\n\nLine two"), "safeMessage newline");
 assertHostMessageSafe(safeMessage("x".repeat(300)), "safeMessage truncation");
 assertHostMessageSafe(safeMessage("See https://example.com/path/to/file or => const x = 1"), "safeMessage sanitize");
@@ -136,7 +170,10 @@ assertHostMessageSafe(safeMessage("See https://example.com/path/to/file or => co
   await h.start();
 
   assert.equal(h.calls.status.at(-1).text, "London, United Kingdom · 18°C · Partly cloudy");
-  assert.equal(h.calls.bubbles.length, 0, "startup should not spam bubbles");
+  assert.equal(h.calls.bubbles.length, 1, "startup creates only the pinned sky HUD");
+  assert.equal(h.calls.bubbles[0].spec.pin, true);
+  assert.equal(h.calls.bubbles[0].spec.priority, "low");
+  assert.ok(h.calls.bubbles[0].spec.hud, "the default bubble is the HUD, not a text bubble");
   assert.equal(h.calls.react.length, 0, "companion-first plugin must never hijack mood");
 
   await h.runCommand("weather-now");
@@ -148,9 +185,11 @@ assertHostMessageSafe(safeMessage("See https://example.com/path/to/file or => co
   h.expectBubble({ textMatch: /high 21°C, low 12°C/ });
   await h.runCommand("sky-note");
   h.expectSpoke(/Partly cloudy/);
+  assert.equal(h.calls.bubbles.length, 4, "HUD + weather + forecast + spoken sky note");
 
   await h.clock.advance("60m");
-  assert.equal(h.calls.bubbles.length, 3, "refresh should stay quiet with chatter off");
+  assert.equal(h.calls.bubbles.length, 4, "refresh updates the HUD in place and adds no text bubbles with chatter off");
+  assert.equal(h.calls.bubbles[0].updates.length, 3, "HUD refreshed after each fetch");
   assertAllHostMessagesSafe(h);
   h.expectNoErrors();
   await h.stop();
@@ -193,7 +232,7 @@ assertHostMessageSafe(safeMessage("See https://example.com/path/to/file or => co
   });
   mockWeather(h, GEOCODE_LONDON, SUNNY);
   await h.start();
-  assert.equal(h.calls.bubbles.length, 0);
+  assert.equal(h.calls.bubbles.filter((b) => !b.spec.hud).length, 0);
 
   h.net.mock(FORECAST_URL, { json: RAINY });
   await h.clock.advance("60m");
@@ -342,6 +381,82 @@ assertHostMessageSafe(safeMessage("See https://example.com/path/to/file or => co
   assert.equal(h.calls.storage.has("locationOverride"), false, "Settings city change must clear locationOverride");
   h.expectStored("location", (v) => v?.displayName === "Paris, France");
   assert.ok(h.calls.status.at(-1).text.includes("Paris, France"));
+  assertAllHostMessagesSafe(h);
+  h.expectNoErrors();
+  await h.stop();
+}
+
+// 9) Pinned mini-HUD: on by default, updates in place, toggleable in settings, released on stop.
+{
+  const h = createTestHarness(register, {
+    permissions: PERMISSIONS,
+    config: { city: "London", refreshMinutes: 60 },
+    locales: LOCALES,
+    nowMs: new Date(2026, 5, 15, 9, 0).getTime(),
+  });
+  mockWeather(h, GEOCODE_LONDON, SUNNY);
+  await h.start();
+
+  assert.equal(h.calls.bubbles.length, 1, "sky HUD is enabled by default");
+  const hudBubble = h.calls.bubbles[0];
+  assert.equal(hudBubble.spec.pin, true);
+  assert.equal(hudBubble.spec.priority, "low");
+  assert.equal(hudBubble.spec.text, undefined);
+  assert.equal(hudBubble.spec.indicator, undefined);
+  assert.deepEqual(hudBubble.spec.hud.items.map((i) => i.value), [56, 10, 62, 18]);
+  assert.deepEqual(hudBubble.spec.hud.items.map((i) => i.label), [
+    "Temp 18°C",
+    "Rain 10%",
+    "Humidity 62%",
+    "Wind 11 km/h",
+  ]);
+  assert.deepEqual(hudBubble.spec.hud.items.map((i) => i.tone), ["amber", "blue", "green", "slate"]);
+  assert.deepEqual(hudBubble.spec.hud.items.map((i) => i.icon), [
+    { kind: "icon", name: "temp" },
+    { kind: "icon", name: "rain" },
+    { kind: "icon", name: "humidity" },
+    { kind: "icon", name: "wind" },
+  ]);
+
+  // A refresh updates the pinned HUD in place (no extra pinned bubbles).
+  h.net.mock(FORECAST_URL, { json: RAINY });
+  await h.clock.advance("60m");
+  assert.equal(h.calls.bubbles.length, 1, "HUD updates in place instead of re-pinning");
+  assert.equal(hudBubble.updates.length, 1);
+  assert.deepEqual(hudBubble.spec.hud.items.map((i) => i.value), [42, 85, 91, 40]);
+  assert.deepEqual(hudBubble.spec.hud.items.map((i) => i.tone), ["amber", "red", "green", "slate"]);
+
+  // Turning the setting off dismisses the pinned HUD.
+  await h.setConfig({ city: "London", refreshMinutes: 60, skyHud: false });
+  assert.equal(hudBubble.dismissed, true, "skyHud off dismisses the pinned HUD");
+  assert.equal(h.calls.bubbles.length, 1, "no HUD is pinned while the setting is off");
+
+  // Turning it back on re-pins with the latest snapshot.
+  await h.setConfig({ city: "London", refreshMinutes: 60, skyHud: true });
+  assert.equal(h.calls.bubbles.length, 2, "skyHud on re-pins the HUD");
+  const hud2 = h.calls.bubbles[1];
+  assert.equal(hud2.spec.pin, true);
+  assert.equal(hud2.dismissed, false);
+  assert.deepEqual(hud2.spec.hud.items.map((i) => i.value), [42, 85, 91, 40]);
+
+  assertAllHostMessagesSafe(h);
+  h.expectNoErrors();
+  await h.stop();
+  assert.equal(hud2.dismissed, true, "stopping the plugin releases the pinned HUD");
+}
+
+// 10) Fahrenheit setting flows into the HUD temperature label.
+{
+  const h = createTestHarness(register, {
+    permissions: PERMISSIONS,
+    config: { city: "London", refreshMinutes: 60, temperatureUnit: "f" },
+    locales: LOCALES,
+    nowMs: new Date(2026, 5, 15, 9, 0).getTime(),
+  });
+  mockWeather(h, GEOCODE_LONDON, SUNNY);
+  await h.start();
+  assert.equal(h.calls.bubbles.length, 1);
+  assert.equal(h.calls.bubbles[0].spec.hud.items[0].label, "Temp 64°F");
   assertAllHostMessagesSafe(h);
   h.expectNoErrors();
   await h.stop();

@@ -7,6 +7,7 @@ Built for the OpenPets Monthly Plugin Hackathon and targeting **OpenPets v4.1** 
 ## What it does
 
 - **Status badge** — shows city, temperature, and sky condition (e.g. `Jakarta, Indonesia · 30°C · Drizzle`) with a warning tone for storms or freezing rain.
+- **Pinned sky HUD (on by default)** — a compact host-rendered mini-HUD pinned under your pet with four bars: temperature, rain chance, humidity, and wind. It updates in place on each refresh, uses low priority so other pinned HUD plugins can take the single pinned slot, and can be turned off in settings.
 - **Card layout** — weather and umbrella cards show the city as the header label above the details (errors use "Sky Watch" as the header).
 - **Commands** (pet context menu → Sky Watch):
   - **What's the weather?** — current temperature, feels-like, wind, and humidity.
@@ -21,6 +22,7 @@ Built for the OpenPets Monthly Plugin Hackathon and targeting **OpenPets v4.1** 
 | Setting | Default | Purpose |
 | --- | --- | --- |
 | Location (city) | `Jakarta` | City used for geocoding and forecast lookups |
+| Pinned sky HUD | On | Compact weather bar HUD under the pet (yields to higher-priority pinned HUDs) |
 | Refresh interval (minutes) | `60` | Background status refresh (15–360 min) |
 | Temperature unit | Celsius | Celsius or Fahrenheit |
 | Weather chatter (opt-in) | Off | Speak on notable weather changes |
@@ -33,7 +35,7 @@ Built for the OpenPets Monthly Plugin Hackathon and targeting **OpenPets v4.1** 
 
 Sky Watch uses [Open-Meteo](https://open-meteo.com/) (`geocoding-api.open-meteo.com` and `api.open-meteo.com`) over GET requests only — no API key, no account, no telemetry. Your city name is sent only to resolve coordinates; coordinates are sent to fetch the forecast. The current snapshot, resolved coordinates, and nudge timestamps are stored locally through `ctx.storage`.
 
-Permissions requested: `pet:speak`, `commands`, `schedule`, `storage`, `status`, `network`, `audio`. No `pet:reaction` or mood hijacking.
+Permissions requested: `pet:speak`, `pet:pin`, `commands`, `schedule`, `storage`, `status`, `network`, `audio`. No `pet:reaction` or mood hijacking.
 
 ## Install from folder (OpenPets Desktop v4.1)
 
@@ -49,6 +51,7 @@ This plugin is written against the companion-first API subset that works on both
 - **Bubble/alerts use `indicator`, not body `icon`.** Desktop v4.1 throws `Plugin bubble body media cannot be combined with text or markdown. Use indicator for icon + message alerts.` when `icon` is passed alongside `text`. Both `ctx.ui.bubble` and `ctx.ui.alert` therefore pass `indicator: { icon: ctx.assets.icon("main"), label: <city> }` instead of a top-level `icon`.
 - **Bubble, alert, and speech text is single-line and ≤140 chars.** Desktop v4.1's `validateSayMessage` applies to `ctx.ui.bubble`, `ctx.ui.alert`, and `ctx.pet.speak`, rejecting newlines, messages over 140 characters, and code/path-like strings. All companion text passes through `safeMessage()`, and `test.js` enforces the same rules on every message.
 - **Daily times are normalized to `HH:mm`.** `ctx.schedule.daily` on v4.1 requires two-digit hours (`08:00`, not `8:00`), so the `umbrellaTime` setting is normalized in code before scheduling.
+- **Pinned HUD is HUD-only and low priority.** Desktop v4.1 only allows `hud` on pinned bubbles (`pin: true`, `pet:pin` permission) and rejects combining a HUD with text, markdown, media, or an indicator. Each HUD item needs a 0–100 value, an icon, a short single-line label, and a host tone token; 1–4 items per HUD. Sky Watch pins four items with `priority: "low"`, so other pinned HUDs (such as System Resources) can take the single pinned slot, and updates the HUD in place through the bubble handle.
 
 Always confirm v4.1 behavior by loading the folder in Desktop; CLI validation alone can pass a manifest that Desktop rejects.
 

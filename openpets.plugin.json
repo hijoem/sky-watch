@@ -4,17 +4,22 @@
   "id": "curious-panda-8623.sky-watch",
   "name": "Sky Watch",
   "description": "A weather-aware desk pet: local conditions and forecasts, companion sky notes, status badges, and opt-in umbrella nudges.",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "sdkVersion": "3.0.0",
   "runtime": "javascript",
   "entry": "index.js",
   "assets": {
     "icons": {
-      "main": "assets/icon.svg"
+      "main": "assets/icon.svg",
+      "temp": "assets/icons/temp.svg",
+      "rain": "assets/icons/rain.svg",
+      "humidity": "assets/icons/humidity.svg",
+      "wind": "assets/icons/wind.svg"
     }
   },
   "permissions": [
     "pet:speak",
+    "pet:pin",
     "commands",
     "schedule",
     "storage",
@@ -85,6 +90,12 @@
       "label": "$t:config.soundEnabled.label",
       "description": "$t:config.soundEnabled.description",
       "default": false
+    },
+    "skyHud": {
+      "type": "boolean",
+      "label": "$t:config.skyHud.label",
+      "description": "$t:config.skyHud.description",
+      "default": true
     }
   }
 }

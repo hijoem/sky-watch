@@ -15,6 +15,13 @@
   "config.rainThreshold.description": "Precipitation chance required to trigger the umbrella nudge.",
   "config.soundEnabled.label": "Soft chime with umbrella nudge",
   "config.soundEnabled.description": "Play a gentle chime when the umbrella nudge appears.",
+  "config.skyHud.label": "Pinned sky HUD",
+  "config.skyHud.description": "Keep a compact weather bar HUD under your pet (temp, rain chance, humidity, wind). Low priority, so other pinned HUDs can take the slot.",
+
+  "hud.temp": "Temp {temp}",
+  "hud.rain": "Rain {chance}%",
+  "hud.humidity": "Humidity {humidity}%",
+  "hud.wind": "Wind {wind} km/h",
 
   "command.weatherNow.title": "What's the weather?",
   "command.weatherNow.description": "Show current temperature, feels-like, wind, and humidity.",
