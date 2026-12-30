@@ -1,5 +1,9 @@
 # Sky Watch
 
+[![OpenPets Marketplace](https://img.shields.io/badge/OpenPets-Marketplace-6d28d9)](https://openpets.dev/studio/plugins/curious-panda-8623.sky-watch)
+[![GitHub](https://img.shields.io/badge/GitHub-hijoem%2Fsky--watch-181717?logo=github&logoColor=white)](https://github.com/hijoem/sky-watch)
+[![License: MIT](https://img.shields.io/badge/License-MIT-22c55e)](LICENSE)
+
 A weather-aware desk companion for [OpenPets](https://openpets.dev/). Sky Watch keeps your pet gently tuned to the sky outside: current conditions in the status bar, companion sky notes, today's outlook, and an optional morning umbrella nudge.
 
 Built for the OpenPets Monthly Plugin Hackathon and targeting **OpenPets v4.1** (`manifestVersion: 3`, `sdkVersion: "3.0.0"`) with the companion-first, v5-ready API subset. Upgrading to v5 later is a 2-line manifest bump (`"sdkVersion": "4.0.0"`, `"minOpenPetsVersion": "5.0.0"`); see [OpenPets v4.1 compatibility notes](#openpets-v41-compatibility-notes) for the v4.1-specific workarounds.
