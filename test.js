@@ -36,6 +36,9 @@ const GEOCODE_LONDON = {
 const GEOCODE_TOKYO = {
   results: [{ name: "Tokyo", country: "Japan", latitude: 35.6762, longitude: 139.6503 }],
 };
+const GEOCODE_PARIS = {
+  results: [{ name: "Paris", country: "France", latitude: 48.8566, longitude: 2.3522 }],
+};
 const SUNNY = {
   current: {
     temperature_2m: 18,
@@ -306,6 +309,39 @@ assertHostMessageSafe(safeMessage("See https://example.com/path/to/file or => co
 
   h.net.mock(FORECAST_URL, { json: RAINY });
   await h.clock.advance("60m");
+  assertAllHostMessagesSafe(h);
+  h.expectNoErrors();
+  await h.stop();
+}
+
+// 8) Changing the city in Settings clears a manual Set location override.
+{
+  const h = createTestHarness(register, {
+    permissions: PERMISSIONS,
+    config: { city: "London", refreshMinutes: 60 },
+    locales: LOCALES,
+    nowMs: new Date(2026, 5, 15, 9, 0).getTime(),
+  });
+  mockWeather(h, GEOCODE_LONDON, SUNNY);
+  await h.start();
+
+  // Manual override to Tokyo.
+  h.net.mock(GEOCODE_URL, { json: GEOCODE_TOKYO });
+  await h.runCommand("set-location", { city: "Tokyo" });
+  assert.equal(h.calls.storage.get("locationOverride"), "Tokyo");
+  assert.ok(h.calls.status.at(-1).text.includes("Tokyo, Japan"));
+
+  // An unrelated setting change keeps the manual override active.
+  await h.setConfig({ city: "London", refreshMinutes: 45, autoChatter: true });
+  assert.equal(h.calls.storage.get("locationOverride"), "Tokyo", "non-city setting changes keep the manual location");
+  assert.ok(h.calls.status.at(-1).text.includes("Tokyo, Japan"));
+
+  // Changing the city in Settings wins over the manual override.
+  h.net.mock(GEOCODE_URL, { json: GEOCODE_PARIS });
+  await h.setConfig({ city: "Paris", refreshMinutes: 45, autoChatter: true });
+  assert.equal(h.calls.storage.has("locationOverride"), false, "Settings city change must clear locationOverride");
+  h.expectStored("location", (v) => v?.displayName === "Paris, France");
+  assert.ok(h.calls.status.at(-1).text.includes("Paris, France"));
   assertAllHostMessagesSafe(h);
   h.expectNoErrors();
   await h.stop();

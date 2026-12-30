@@ -132,11 +132,13 @@ function indicatorFor(ctx, label) {
 
 async function readConfig(ctx) {
   const raw = (await ctx.config.get()) ?? {};
+  const configuredCity = normalizeCity(raw.city, DEFAULT_CITY);
   const override = await ctx.storage.get("locationOverride");
-  const city = normalizeCity(typeof override === "string" && override ? override : raw.city, DEFAULT_CITY);
+  const city = normalizeCity(typeof override === "string" && override ? override : configuredCity, DEFAULT_CITY);
   const unit = raw.temperatureUnit === "f" || raw.temperatureUnit === "F" ? "f" : "c";
   return {
     city,
+    configuredCity,
     refreshMinutes: clampNumber(raw.refreshMinutes, 15, 360, 60),
     unit,
     autoChatter: raw.autoChatter === true,
@@ -322,13 +324,13 @@ async function applySchedules(ctx, cfg) {
 export function register(OpenPetsPlugin) {
   let activeCtx = null;
   let unsubscribeConfig = null;
-  let lastConfigCity = null;
+  let lastConfiguredCity = null;
 
   OpenPetsPlugin.register({
     async start(ctx) {
       activeCtx = ctx;
       const initial = await readConfig(ctx);
-      lastConfigCity = initial.city;
+      lastConfiguredCity = initial.configuredCity;
 
       await ctx.commands.register(
         {
@@ -449,8 +451,8 @@ export function register(OpenPetsPlugin) {
 
       unsubscribeConfig = ctx.config.onChange(async () => {
         const next = await readConfig(ctx);
-        if (next.city !== lastConfigCity) {
-          lastConfigCity = next.city;
+        if (next.configuredCity !== lastConfiguredCity) {
+          lastConfiguredCity = next.configuredCity;
           await ctx.storage.delete("locationOverride");
           await ctx.storage.delete("location");
         }
